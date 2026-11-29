@@ -93,17 +93,29 @@ class GitHubClient:
         Raises:
             GitHubAPIError: If request fails
         """
-        if self.include_private and self._token_owner_matches(username):
+        authenticated = self.include_private and self._token_owner_matches(username)
+        if authenticated:
             url = f"{self.API_BASE_URL}/user/repos"
             params = {'per_page': 100, 'affiliation': 'owner', 'visibility': 'all'}
         else:
             url = f"{self.API_BASE_URL}/users/{username}/repos"
             params = {'per_page': 100, 'type': 'owner'}
-        
+
         try:
-            return self._get_paginated(url, params)
+            repos = self._get_paginated(url, params)
         except requests.RequestException as e:
             raise GitHubAPIError(f"Failed to fetch repos for {username}: {e}")
+
+        private_count = sum(1 for r in repos if isinstance(r, dict) and r.get('private'))
+        if authenticated:
+            print(f"Repos: {len(repos)} owned ({private_count} private) via token owner")
+            if private_count == 0:
+                print("  note: no private repos visible; token may lack repo read access")
+        elif self.include_private:
+            print(f"Repos: {len(repos)} public only (token is not for '{username}' or can't read /user)")
+        else:
+            print(f"Repos: {len(repos)} public only (include_private disabled)")
+        return repos
     
     def _token_owner_matches(self, username: str) -> bool:
         """Return True if the configured token authenticates as ``username``."""
