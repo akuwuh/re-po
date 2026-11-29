@@ -2,9 +2,9 @@
 Pixel layout for the bio SVG, derived from the shared character grid.
 
 Sizing mirrors the languages card (same font metrics, 2px strokes, 15px back
-box, 20px outer margin) so the two cards sit together. Inside the box the
-padding is symmetric: the gap from the box edge to the content is the same on
-the left and right, and top and bottom.
+box, 20px outer margin) and so does the box padding: 20px on the left, a
+roomier ~2 extra cells on the right, and a top/bottom split that puts the
+first and last lines where the languages card puts its rows.
 """
 
 from __future__ import annotations
@@ -51,8 +51,10 @@ class BioLayoutConfig:
     box_y: float = 20.0
     shadow_offset: float = 15.0
     outer_margin: float = 20.0
-    padding_x: float = 28.8  # 3 cells
-    padding_y: float = 18.0
+    padding_left: float = 20.0  # languages card box_padding_x
+    padding_right: float = 39.2  # 20px + 2 cells, like the languages card's right gap
+    padding_top: float = 18.0
+    padding_bottom: float = 12.0
     min_box_width: float = 160.0
     column_gap_chars: int = DEFAULT_COLUMN_GAP
     max_value_chars: Optional[int] = DEFAULT_MAX_VALUE_CELLS
@@ -68,7 +70,7 @@ class BioLayoutConfig:
             raise ValueError("char_width must be positive")
         if self.line_height <= 0:
             raise ValueError("line_height must be positive")
-        if self.padding_x < 0 or self.padding_y < 0:
+        if min(self.padding_left, self.padding_right, self.padding_top, self.padding_bottom) < 0:
             raise ValueError("padding values must be non-negative")
         if self.min_box_width <= 0:
             raise ValueError("min_box_width must be positive")
@@ -123,13 +125,13 @@ def build_layout(request: BioRequest, config: BioLayoutConfig | None = None) -> 
     )
     cw = cfg.char_width
 
-    content_x = cfg.box_x + cfg.padding_x
+    content_x = cfg.box_x + cfg.padding_left
     content_width = grid.width * cw
-    box_width = max(content_width + 2 * cfg.padding_x, cfg.min_box_width)
-    box_height = grid.line_count * cfg.line_height + 2 * cfg.padding_y
+    box_width = max(content_width + cfg.padding_left + cfg.padding_right, cfg.min_box_width)
+    box_height = grid.line_count * cfg.line_height + cfg.padding_top + cfg.padding_bottom
 
     def line_center(index: int) -> float:
-        return cfg.box_y + cfg.padding_y + (index + 0.5) * cfg.line_height
+        return cfg.box_y + cfg.padding_top + (index + 0.5) * cfg.line_height
 
     label_x = content_x + grid.label_col * cw
     prefix_x = content_x + grid.prefix_col * cw
@@ -170,7 +172,7 @@ def build_layout(request: BioRequest, config: BioLayoutConfig | None = None) -> 
             current = []
 
     title_y = line_center(0)
-    trunk_x = _snap(content_x + cw / 2)
+    trunk_x = _snap(content_x + (grid.tree_col + 0.5) * cw)
     last_branch_y = _snap(rows[-1].y + cfg.branch_y_offset)
 
     return BioLayout(

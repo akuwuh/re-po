@@ -5,11 +5,11 @@ Everything is measured in monospace cells first, so both outputs agree on
 alignment. The card is a small tree with two aligned columns::
 
     isaac
-    ├─ age        // 22
-    ├─ location   // toronto, ca
-    └─ fav anime  // steins;gate
+     ├─ age         // 22
+     ├─ location    // toronto, ca
+     └─ fav anime   // steins;gate
 
-* the title sits at column 0 and the tree trunk runs beneath its first cell,
+* the title sits at column 0 and the tree trunk is indented one cell in,
 * labels start after the branch (``├─ ``) and are padded to the widest label,
 * the prefix (``// ``) column and the value column are aligned across rows,
 * values wider than ``max_value_cells`` wrap onto continuation lines that keep
@@ -24,6 +24,7 @@ from typing import List, Optional, Tuple
 
 from ..core.request import BioRequest
 
+TREE_INDENT = 1  # trunk sits one cell in from the title
 BRANCH_CELLS = 3  # "├─ " / "└─ "
 DEFAULT_COLUMN_GAP = 3
 DEFAULT_MAX_VALUE_CELLS = 40
@@ -92,6 +93,7 @@ class GridLine:
 class BioGrid:
     title: str
     lines: Tuple[GridLine, ...]
+    tree_col: int
     label_col: int
     label_width: int
     prefix_col: int
@@ -131,7 +133,8 @@ def build_grid(
         default=0,
     )
 
-    label_col = BRANCH_CELLS
+    tree_col = TREE_INDENT
+    label_col = tree_col + BRANCH_CELLS
     prefix_col = label_col + label_width + gap
     value_col = prefix_col + prefix_width
 
@@ -155,6 +158,7 @@ def build_grid(
     return BioGrid(
         title=request.title,
         lines=tuple(lines),
+        tree_col=tree_col,
         label_col=label_col,
         label_width=label_width,
         prefix_col=prefix_col,

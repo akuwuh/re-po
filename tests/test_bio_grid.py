@@ -29,16 +29,17 @@ def test_columns_align_to_widest_label_and_prefix() -> None:
         BioRow(label="fav anime", value="steins;gate", prefix="=> "),
     ))
 
-    assert grid.label_col == 3
+    assert grid.tree_col == 1
+    assert grid.label_col == 4  # 1 indent + "├─ "
     assert grid.label_width == len("fav anime")
-    assert grid.prefix_col == 3 + 9 + 3  # default gap of 3 after the widest label
+    assert grid.prefix_col == 4 + 9 + 3  # default gap of 3 after the widest label
     assert grid.value_col == grid.prefix_col + 3
     assert grid.width == grid.value_col + len("steins;gate")
 
 
 def test_row_pad_widens_the_shared_gap_only() -> None:
     grid = build_grid(_request(BioRow(label="a", value="1", pad=6), BioRow(label="bb", value="2")))
-    assert grid.prefix_col == 3 + 2 + 6
+    assert grid.prefix_col == 4 + 2 + 6
 
 
 def test_long_values_wrap_into_continuation_lines() -> None:

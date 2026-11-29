@@ -1,37 +1,37 @@
-<svg width="391" height="287" viewBox="0 0 391 287" xmlns="http://www.w3.org/2000/svg">
+<svg width="402.2" height="281" viewBox="0 0 402.2 281" xmlns="http://www.w3.org/2000/svg">
   <style>
     .bio-text { font-family: 'Courier New', Courier, monospace; font-size: 16px; fill: #FFFFFF; white-space: pre; dominant-baseline: central; }
     .bio-guides { stroke: #FFFFFF; stroke-width: 1.5; fill: none; stroke-linecap: butt; stroke-linejoin: miter; }
   </style>
 
   <g id="boxes">
-    <rect x="20.0" y="20.0" width="336.0" height="232.0" fill="none" stroke="#FFFFFF" stroke-width="2.0" rx="0" />
-    <line x1="35.0" y1="252.0" x2="35.0" y2="268.0" stroke="#FFFFFF" stroke-width="2.0" />
-    <line x1="356.0" y1="35.0" x2="372.0" y2="35.0" stroke="#FFFFFF" stroke-width="2.0" />
-    <line x1="34.0" y1="267.0" x2="372.0" y2="267.0" stroke="#FFFFFF" stroke-width="2.0" />
-    <line x1="371.0" y1="34.0" x2="371.0" y2="268.0" stroke="#FFFFFF" stroke-width="2.0" />
+    <rect x="20.0" y="20.0" width="347.2" height="226.0" fill="none" stroke="#FFFFFF" stroke-width="2.0" rx="0" />
+    <line x1="35.0" y1="246.0" x2="35.0" y2="262.0" stroke="#FFFFFF" stroke-width="2.0" />
+    <line x1="367.2" y1="35.0" x2="383.2" y2="35.0" stroke="#FFFFFF" stroke-width="2.0" />
+    <line x1="34.0" y1="261.0" x2="383.2" y2="261.0" stroke="#FFFFFF" stroke-width="2.0" />
+    <line x1="382.2" y1="34.0" x2="382.2" y2="262.0" stroke="#FFFFFF" stroke-width="2.0" />
   </g>
 
   <g id="content">
-    <path d="M53.5 81H68M53.5 109H68M53.5 137H68M53.5 165H68M53.5 193H68M53.5 61.5V221H68" class="bio-guides" />
-    <text x="48.8" y="52" class="bio-text">isaac</text>
-    <text x="77.6" y="80" class="bio-text">age</text>
-    <text x="192.8" y="80" class="bio-text">//</text>
-    <text x="221.6" y="80" class="bio-text">23</text>
-    <text x="77.6" y="108" class="bio-text">location</text>
-    <text x="192.8" y="108" class="bio-text">//</text>
-    <text x="221.6" y="108" class="bio-text">la; tor</text>
-    <text x="77.6" y="136" class="bio-text">studying</text>
-    <text x="192.8" y="136" class="bio-text">//</text>
-    <text x="221.6" y="136" class="bio-text">cs</text>
-    <text x="77.6" y="164" class="bio-text">interest</text>
-    <text x="192.8" y="164" class="bio-text">//</text>
-    <text x="221.6" y="164" class="bio-text">everything!</text>
-    <text x="77.6" y="192" class="bio-text">learning</text>
-    <text x="192.8" y="192" class="bio-text">//</text>
-    <text x="221.6" y="192" class="bio-text">infra :&gt;</text>
-    <text x="77.6" y="220" class="bio-text">fav anime</text>
-    <text x="192.8" y="220" class="bio-text">//</text>
-    <text x="221.6" y="220" class="bio-text">steins;gate</text>
+    <path d="M54.5 81H69M54.5 109H69M54.5 137H69M54.5 165H69M54.5 193H69M54.5 61.5V221H69" class="bio-guides" />
+    <text x="40" y="52" class="bio-text">isaac</text>
+    <text x="78.4" y="80" class="bio-text">age</text>
+    <text x="193.6" y="80" class="bio-text">//</text>
+    <text x="222.4" y="80" class="bio-text">23</text>
+    <text x="78.4" y="108" class="bio-text">location</text>
+    <text x="193.6" y="108" class="bio-text">//</text>
+    <text x="222.4" y="108" class="bio-text">la; tor</text>
+    <text x="78.4" y="136" class="bio-text">studying</text>
+    <text x="193.6" y="136" class="bio-text">//</text>
+    <text x="222.4" y="136" class="bio-text">cs</text>
+    <text x="78.4" y="164" class="bio-text">interest</text>
+    <text x="193.6" y="164" class="bio-text">//</text>
+    <text x="222.4" y="164" class="bio-text">everything!</text>
+    <text x="78.4" y="192" class="bio-text">learning</text>
+    <text x="193.6" y="192" class="bio-text">//</text>
+    <text x="222.4" y="192" class="bio-text">infra :&gt;</text>
+    <text x="78.4" y="220" class="bio-text">fav anime</text>
+    <text x="193.6" y="220" class="bio-text">//</text>
+    <text x="222.4" y="220" class="bio-text">steins;gate</text>
   </g>
 </svg>
