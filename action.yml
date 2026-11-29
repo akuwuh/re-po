@@ -57,6 +57,10 @@ inputs:
     description: "Override username for languages card only"
     required: false
     default: ""
+  languages_include_private:
+    description: "Count private repos when the token belongs to the target user (needs repo read access)"
+    required: false
+    default: "true"
 
   bio_output_mode:
     description: "bio card output mode (vector or text)"
@@ -143,6 +147,9 @@ runs:
           fi
           if [ -n "${{ inputs.languages_end_marker }}" ]; then
             ARGS+=("--option" "end_marker=${{ inputs.languages_end_marker }}")
+          fi
+          if [ -n "${{ inputs.languages_include_private }}" ]; then
+            ARGS+=("--option" "include_private=${{ inputs.languages_include_private }}")
           fi
         fi
 

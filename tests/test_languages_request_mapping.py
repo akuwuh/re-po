@@ -61,3 +61,12 @@ def test_build_request_from_env_maps_defaults(monkeypatch) -> None:
     assert request.excluded_languages == tuple(DEFAULT_EXCLUDED_LANGUAGES)
     assert request.min_percentage == 9.0
     assert request.max_languages == 4
+
+
+def test_include_private_defaults_true_and_can_be_disabled() -> None:
+    assert _build_request_from_feature_config(
+        FeatureConfig(token="x", actor="octocat", options={})
+    ).include_private is True
+    assert _build_request_from_feature_config(
+        FeatureConfig(token="x", actor="octocat", options={"include_private": "false"})
+    ).include_private is False

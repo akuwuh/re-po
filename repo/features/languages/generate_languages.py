@@ -9,7 +9,7 @@ from repo.core.feature_registry import FeatureConfig, FeatureResult, register_fe
 from repo.core.readme_updater import update_section
 
 from .core import LanguagesRequest, RenderConfig
-from .core.parsing import parse_float, parse_int, parse_list
+from .core.parsing import parse_bool, parse_float, parse_int, parse_list
 from .core.request import DEFAULT_END_MARKER, DEFAULT_OUTPUT_MODE, DEFAULT_START_MARKER
 from .core.use_case import execute_languages
 from .domain import StatsCollection
@@ -43,6 +43,7 @@ def _build_request_from_feature_config(config: FeatureConfig) -> LanguagesReques
         readme_path=config.options.get('readme_path') or config.readme_path,
         start_marker=config.options.get('start_marker') or DEFAULT_START_MARKER,
         end_marker=config.options.get('end_marker') or DEFAULT_END_MARKER,
+        include_private=parse_bool(config.options.get('include_private'), True),
     )
 
 
@@ -70,11 +71,16 @@ def _build_request_from_env() -> LanguagesRequest:
         readme_path=os.environ.get('LANG_STATS_README_PATH', 'README.md'),
         start_marker=os.environ.get('LANG_STATS_START_MARKER', DEFAULT_START_MARKER),
         end_marker=os.environ.get('LANG_STATS_END_MARKER', DEFAULT_END_MARKER),
+        include_private=parse_bool(os.environ.get('LANG_STATS_INCLUDE_PRIVATE'), True),
     )
 
 
 def _run_job(request: LanguagesRequest) -> FeatureResult:
-    with GitHubClient(token=request.token, username=request.username) as github_client:
+    with GitHubClient(
+        token=request.token,
+        username=request.username,
+        include_private=request.include_private,
+    ) as github_client:
         text_renderer = TextRenderer()
 
         def _fetch_stats(username: str) -> StatsCollection:

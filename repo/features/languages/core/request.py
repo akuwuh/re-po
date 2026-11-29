@@ -39,6 +39,7 @@ class LanguagesRequest:
     readme_path: str = "README.md"
     start_marker: str = DEFAULT_START_MARKER
     end_marker: str = DEFAULT_END_MARKER
+    include_private: bool = True
 
     def __post_init__(self) -> None:
         token = self.token.strip()

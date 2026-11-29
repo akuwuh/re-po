@@ -21,16 +21,24 @@ class GitHubClient:
     
     API_BASE_URL = "https://api.github.com"
     
-    def __init__(self, token: Optional[str] = None, username: Optional[str] = None):
+    def __init__(
+        self,
+        token: Optional[str] = None,
+        username: Optional[str] = None,
+        include_private: bool = True,
+    ):
         """
         Initialize GitHub client.
         
         Args:
             token: GitHub personal access token (optional but recommended)
             username: GitHub username for fetching user repos
+            include_private: When the token belongs to ``username``, also count
+                private repositories the token can see. Ignored otherwise.
         """
         self.token = token
         self.username = username
+        self.include_private = include_private
         self._session = self._create_session()
     
     def _create_session(self) -> requests.Session:
@@ -70,7 +78,11 @@ class GitHubClient:
     
     def _fetch_user_repos(self, username: str) -> List[Dict]:
         """
-        Fetch all repositories for a user.
+        Fetch all repositories owned by a user (following pagination).
+        
+        If ``include_private`` is set and the token belongs to ``username``,
+        the authenticated ``/user/repos`` endpoint is used so private repos
+        are counted too. Otherwise only public repos are returned.
         
         Args:
             username: GitHub username
@@ -81,15 +93,46 @@ class GitHubClient:
         Raises:
             GitHubAPIError: If request fails
         """
-        url = f"{self.API_BASE_URL}/users/{username}/repos"
-        params = {'per_page': 100, 'type': 'owner'}
+        if self.include_private and self._token_owner_matches(username):
+            url = f"{self.API_BASE_URL}/user/repos"
+            params = {'per_page': 100, 'affiliation': 'owner', 'visibility': 'all'}
+        else:
+            url = f"{self.API_BASE_URL}/users/{username}/repos"
+            params = {'per_page': 100, 'type': 'owner'}
         
         try:
-            response = self._session.get(url, params=params)
-            response.raise_for_status()
-            return response.json()
+            return self._get_paginated(url, params)
         except requests.RequestException as e:
             raise GitHubAPIError(f"Failed to fetch repos for {username}: {e}")
+    
+    def _token_owner_matches(self, username: str) -> bool:
+        """Return True if the configured token authenticates as ``username``."""
+        if not self.token:
+            return False
+        try:
+            response = self._session.get(f"{self.API_BASE_URL}/user")
+            response.raise_for_status()
+            login = response.json().get('login', '')
+        except (requests.RequestException, ValueError, AttributeError):
+            # e.g. the Actions GITHUB_TOKEN can't call /user; fall back to public
+            return False
+        return isinstance(login, str) and login.lower() == username.lower()
+    
+    def _get_paginated(self, url: str, params: Dict) -> List[Dict]:
+        """GET a list endpoint and follow ``Link: rel=next`` headers."""
+        results: List[Dict] = []
+        next_url: Optional[str] = url
+        next_params: Optional[Dict] = params
+        while next_url:
+            response = self._session.get(next_url, params=next_params)
+            response.raise_for_status()
+            page = response.json()
+            if not isinstance(page, list):
+                break
+            results.extend(page)
+            next_url = response.links.get('next', {}).get('url')
+            next_params = None  # the next URL already carries the query string
+        return results
     
     def _aggregate_language_bytes(self, repos: List[Dict]) -> Dict[str, int]:
         """
