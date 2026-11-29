@@ -1,7 +1,11 @@
 from __future__ import annotations
 
+import xml.etree.ElementTree as ET
+
 from repo.features.bio.core.request import BioRequest, BioRow
 from repo.features.bio.rendering.svg.renderer import render_svg
+
+NS = "{http://www.w3.org/2000/svg}"
 
 
 def _request() -> BioRequest:
@@ -11,28 +15,31 @@ def _request() -> BioRequest:
         title="isaac",
         rows=(
             BioRow(label="age", value="22"),
-            BioRow(label="location", value="toronto, ca", align="right", pad=2),
+            BioRow(label="location", value="toronto & <ca>", align="right", pad=2),
         ),
     )
 
 
-def test_svg_renderer_emits_deterministic_structure() -> None:
+def test_svg_renderer_emits_well_formed_structure() -> None:
     svg = render_svg(_request(), "light")
-    assert svg.startswith("<svg ")
-    assert "id=\"boxes\"" in svg
-    assert "id=\"content\"" in svg
-    assert svg.count("<rect ") == 1
-    assert svg.count("<line ") >= 4
-    assert svg.count("class=\"bio-text\"") >= 1
-    assert "isaac" in svg
-    assert "age" in svg
-    assert "location" in svg
+    root = ET.fromstring(svg)  # escaping keeps it valid XML
+
+    assert root.get("viewBox") == f"0 0 {root.get('width')} {root.get('height')}"
+    assert root.find(f"{NS}g[@id='boxes']") is not None
+    assert len(root.findall(f".//{NS}rect")) == 1
+    texts = [t.text for t in root.iter(f"{NS}text")]
+    assert texts == ["isaac", "age", "//", "22", "location", "//", "toronto & <ca>"]
+    assert len(root.findall(f".//{NS}path")) == 1  # whole tree is one path
 
 
-def test_svg_renderer_uses_theme_palette() -> None:
-    light_svg = render_svg(_request(), "light")
-    dark_svg = render_svg(_request(), "dark")
-    assert 'fill="none"' in light_svg
-    assert 'fill="none"' in dark_svg
-    assert "#111111" in light_svg
-    assert "#f0f6fc" in dark_svg
+def test_tree_path_has_one_branch_per_row_and_joins_the_last() -> None:
+    svg = render_svg(_request(), "dark")
+    d = ET.fromstring(svg).find(f".//{NS}path").get("d")
+    assert d.count("M") == 2
+    assert "V" in d.split("M")[-1]  # trunk drawn into the last branch (└)
+
+
+def test_svg_renderer_uses_languages_card_palette() -> None:
+    assert "#000000" in render_svg(_request(), "light")
+    assert "#FFFFFF" in render_svg(_request(), "dark")
+    assert "Courier New" in render_svg(_request(), "dark")

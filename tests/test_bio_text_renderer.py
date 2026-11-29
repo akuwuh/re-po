@@ -1,47 +1,48 @@
 from __future__ import annotations
 
 from repo.features.bio.core.request import BioRequest, BioRow
-from repo.features.bio.rendering.text import render_text_lines
+from repo.features.bio.rendering.grid import display_width
+from repo.features.bio.rendering.text import render_content_lines, render_text_lines
 
 
-def _request(rows: tuple[BioRow, ...]) -> BioRequest:
-    return BioRequest(
-        token="token",
-        username="isaac",
-        title="isaac",
-        rows=rows,
-        output_mode="text",
-    )
+def _request(*rows: BioRow) -> BioRequest:
+    return BioRequest(token="token", username="isaac", title="isaac", rows=rows, output_mode="text")
 
 
-def test_text_renderer_preserves_row_order() -> None:
-    request = _request(
-        (
-            BioRow(label="age", value="22"),
-            BioRow(label="location", value="toronto"),
-            BioRow(label="learning", value="infra"),
-        )
-    )
-
-    lines = render_text_lines(request)
-    assert lines[0].startswith("  │  isaac")
-    assert lines[1].startswith("  │  ├─ age")
-    assert lines[2].startswith("  │  ├─ location")
-    assert lines[3].startswith("  │  └─ learning")
+def test_content_lines_form_an_aligned_tree() -> None:
+    lines = render_content_lines(_request(
+        BioRow(label="age", value="22"),
+        BioRow(label="location", value="toronto"),
+        BioRow(label="learning", value="infra"),
+    ))
+    assert lines == [
+        "isaac",
+        "├─ age        // 22",
+        "├─ location   // toronto",
+        "└─ learning   // infra",
+    ]
 
 
-def test_text_renderer_applies_alignment_padding_and_prefix() -> None:
-    request = _request(
-        (
-            BioRow(label="short", value="x", align="left", pad=1, prefix="// "),
-            BioRow(label="longer", value="123", align="right", pad=3, prefix="=> "),
-        )
-    )
+def test_boxed_card_has_back_box_and_uniform_width() -> None:
+    lines = render_text_lines(_request(BioRow(label="age", value="22")))
+    assert lines == [
+        "┌──────────────────┐  ",
+        "│  isaac           ├─┐",
+        "│  └─ age   // 22  │ │",
+        "└┬─────────────────┘ │",
+        " └───────────────────┘",
+    ]
+    assert len({display_width(line) for line in lines}) == 1
 
-    lines = render_text_lines(request)
-    left_line = lines[1]
-    right_line = lines[2]
 
-    assert "// x" in left_line
-    assert "=> 123" in right_line
-    assert "   " in right_line  # pad=3 contributes visible spacing
+def test_alignment_prefix_and_wrapping() -> None:
+    lines = render_content_lines(_request(
+        BioRow(label="short", value="x", prefix="// "),
+        BioRow(label="n", value="123", align="right", prefix="=> "),
+        BioRow(label="long", value=" ".join(["word"] * 12)),
+    ))
+    assert lines[1] == "├─ short   // x"
+    assert lines[2] == "├─ n       => 123"
+    assert lines[3].startswith("└─ long    // word")
+    # continuation stays in the value column (3 tree + 5 label + 3 gap + 3 prefix)
+    assert lines[4] == " " * 14 + "word word word word"

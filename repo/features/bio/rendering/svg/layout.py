@@ -1,41 +1,65 @@
 """
-Layout primitives for bio SVG rendering.
+Pixel layout for the bio SVG, derived from the shared character grid.
+
+Sizing mirrors the languages card (same font metrics, 2px strokes, 15px back
+box, 20px outer margin) so the two cards sit together. Inside the box the
+padding is symmetric: the gap from the box edge to the content is the same on
+the left and right, and top and bottom.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Tuple
+from typing import Optional, Tuple
 
 from ...core.request import BioRequest, BioRow
+from ..grid import DEFAULT_COLUMN_GAP, DEFAULT_MAX_VALUE_CELLS, BioGrid, build_grid, display_width
+
+
+@dataclass(frozen=True)
+class TextSpan:
+    text: str
+    x: float
+    anchor: str = "start"  # "start" or "end"
+
+
+@dataclass(frozen=True)
+class LineLayout:
+    y: float
+    label: Optional[TextSpan]
+    prefix: Optional[TextSpan]
+    value: TextSpan
 
 
 @dataclass(frozen=True)
 class RowLayout:
     row: BioRow
     label_text: str
-    value_text: str
-    value_x: float
-    y: float
+    value_text: str  # full (unwrapped) value
+    value_x: float  # left edge of the value column
+    y: float  # centre of the row's first line (where its branch sits)
     is_last: bool
+    lines: Tuple[LineLayout, ...]
 
 
 @dataclass(frozen=True)
 class BioLayoutConfig:
     font_size: int = 16
-    char_width: float = 9.6
+    char_width: float = 9.6  # Courier New advance at 16px, same as the languages card
     line_height: float = 28.0
     box_x: float = 20.0
     box_y: float = 20.0
     shadow_offset: float = 15.0
-    padding_x: float = 20.0
+    outer_margin: float = 20.0
+    padding_x: float = 28.8  # 3 cells
     padding_y: float = 18.0
-    content_right_gutter_chars: int = 6
-    min_box_width: float = 280.0
-    left_margin_chars: int = 2
-    guide_to_branch_chars: int = 3
-    branch_chars: int = 2
-    label_gap_chars: int = 1
+    min_box_width: float = 160.0
+    column_gap_chars: int = DEFAULT_COLUMN_GAP
+    max_value_chars: Optional[int] = DEFAULT_MAX_VALUE_CELLS
+    stroke_width: float = 2.0
+    guide_stroke_width: float = 1.5
+    # lowercase text sits a touch below the em-box centre; nudge branches to it
+    branch_y_offset: float = 1.0
 
     def __post_init__(self) -> None:
         if self.font_size <= 0:
@@ -46,18 +70,14 @@ class BioLayoutConfig:
             raise ValueError("line_height must be positive")
         if self.padding_x < 0 or self.padding_y < 0:
             raise ValueError("padding values must be non-negative")
-        if self.content_right_gutter_chars < 0:
-            raise ValueError("content_right_gutter_chars must be non-negative")
         if self.min_box_width <= 0:
             raise ValueError("min_box_width must be positive")
-        if self.left_margin_chars < 0:
-            raise ValueError("left_margin_chars must be non-negative")
-        if self.guide_to_branch_chars < 0:
-            raise ValueError("guide_to_branch_chars must be non-negative")
-        if self.branch_chars <= 0:
-            raise ValueError("branch_chars must be positive")
-        if self.label_gap_chars < 0:
-            raise ValueError("label_gap_chars must be non-negative")
+        if self.column_gap_chars < 1:
+            raise ValueError("column_gap_chars must be at least 1")
+        if self.max_value_chars is not None and self.max_value_chars < 8:
+            raise ValueError("max_value_chars must be at least 8 (or None to disable wrapping)")
+        if self.stroke_width <= 0 or self.guide_stroke_width <= 0:
+            raise ValueError("stroke widths must be positive")
 
 
 @dataclass(frozen=True)
@@ -65,12 +85,13 @@ class BioLayout:
     title_text: str
     title_x: float
     title_y: float
-    guide_x: float
-    branch_x: float
-    branch_end_x: float
-    label_x: float
+    trunk_x: float
     trunk_top_y: float
     trunk_bottom_y: float
+    branch_end_x: float
+    label_x: float
+    prefix_x: float
+    value_x: float
     box_x: float
     box_y: float
     box_width: float
@@ -80,81 +101,113 @@ class BioLayout:
     svg_height: float
     char_width: float
     line_height: float
-    label_width_chars: int
-    value_width_chars: int
     font_size: int
+    stroke_width: float
+    guide_stroke_width: float
+    branch_y_offset: float
+    grid: BioGrid
     rows: Tuple[RowLayout, ...]
 
+
+def _snap(value: float) -> float:
+    """Round to the half pixel so strokes land crisply."""
+    return round(value * 2) / 2
+
+
 def build_layout(request: BioRequest, config: BioLayoutConfig | None = None) -> BioLayout:
-    active_config = config or BioLayoutConfig()
-
-    label_width_chars = max(len(row.label) for row in request.rows)
-    value_width_chars = max(len(f"{row.prefix}{row.value}") for row in request.rows)
-
-    base_x = active_config.box_x + active_config.padding_x
-    guide_x = base_x + (active_config.left_margin_chars * active_config.char_width)
-    branch_x = guide_x + (active_config.guide_to_branch_chars * active_config.char_width)
-    label_x = branch_x + (
-        (active_config.branch_chars + active_config.label_gap_chars) * active_config.char_width
+    cfg = config or BioLayoutConfig()
+    grid = build_grid(
+        request,
+        column_gap=cfg.column_gap_chars,
+        max_value_cells=cfg.max_value_chars,
     )
-    title_x = branch_x
-    title_y = active_config.box_y + active_config.padding_y + active_config.line_height
-    row_count = len(request.rows) + 1
+    cw = cfg.char_width
 
-    row_layouts = []
-    max_right = title_x + (len(request.title) * active_config.char_width)
-    for index, row in enumerate(request.rows):
-        is_last = index == len(request.rows) - 1
-        value_raw = f"{row.prefix}{row.value}"
-        if row.align == "right":
-            value_text = value_raw.rjust(value_width_chars)
-        else:
-            value_text = value_raw.ljust(value_width_chars)
-        value_x = label_x + ((label_width_chars + row.pad) * active_config.char_width)
-        row_right = value_x + (len(value_text) * active_config.char_width)
-        max_right = max(max_right, row_right)
-        row_layouts.append(
-            RowLayout(
-                row=row,
-                label_text=row.label,
-                value_text=value_text,
-                value_x=value_x,
-                y=title_y + active_config.line_height + (index * active_config.line_height),
-                is_last=is_last,
+    content_x = cfg.box_x + cfg.padding_x
+    content_width = grid.width * cw
+    box_width = max(content_width + 2 * cfg.padding_x, cfg.min_box_width)
+    box_height = grid.line_count * cfg.line_height + 2 * cfg.padding_y
+
+    def line_center(index: int) -> float:
+        return cfg.box_y + cfg.padding_y + (index + 0.5) * cfg.line_height
+
+    label_x = content_x + grid.label_col * cw
+    prefix_x = content_x + grid.prefix_col * cw
+    value_x = content_x + grid.value_col * cw
+    value_right = value_x + grid.right_value_width * cw
+
+    rows = []
+    current: list = []
+    for line_index, line in enumerate(grid.lines, start=1):
+        y = line_center(line_index)
+        value_span = (
+            TextSpan(line.value, value_right, "end")
+            if line.align == "right"
+            else TextSpan(line.value, value_x)
+        )
+        current.append(
+            LineLayout(
+                y=y,
+                label=TextSpan(line.label, label_x) if line.label else None,
+                prefix=TextSpan(line.prefix.rstrip(), prefix_x) if line.prefix.strip() else None,
+                value=value_span,
             )
         )
+        next_line = grid.lines[line_index] if line_index < len(grid.lines) else None
+        if next_line is None or next_line.row_index != line.row_index:
+            row = request.rows[line.row_index]
+            rows.append(
+                RowLayout(
+                    row=row,
+                    label_text=row.label,
+                    value_text=row.value,
+                    value_x=value_x,
+                    y=current[0].y,
+                    is_last=line.is_last_row,
+                    lines=tuple(current),
+                )
+            )
+            current = []
 
-    branch_end_x = label_x - (active_config.char_width * 0.5)
-    content_right = max_right + (active_config.content_right_gutter_chars * active_config.char_width)
-    box_width = max((content_right - active_config.box_x) + active_config.padding_x, active_config.min_box_width)
-    box_height = (active_config.padding_y * 2) + (active_config.line_height * row_count)
-    trunk_top_y = title_y - (active_config.line_height * 0.45)
-    trunk_bottom_y = row_layouts[-1].y
-
-    svg_width = box_width + active_config.shadow_offset + 40.0
-    svg_height = box_height + active_config.shadow_offset + 40.0
+    title_y = line_center(0)
+    trunk_x = _snap(content_x + cw / 2)
+    last_branch_y = _snap(rows[-1].y + cfg.branch_y_offset)
 
     return BioLayout(
-        title_text=request.title,
-        title_x=title_x,
+        title_text=grid.title,
+        title_x=content_x,
         title_y=title_y,
-        guide_x=guide_x,
-        branch_x=branch_x,
-        branch_end_x=branch_end_x,
+        trunk_x=trunk_x,
+        trunk_top_y=_snap(title_y + cfg.font_size * 0.6),
+        trunk_bottom_y=last_branch_y,
+        branch_end_x=_snap(content_x + (grid.label_col - 1) * cw),
         label_x=label_x,
-        trunk_top_y=trunk_top_y,
-        trunk_bottom_y=trunk_bottom_y,
-        box_x=active_config.box_x,
-        box_y=active_config.box_y,
+        prefix_x=prefix_x,
+        value_x=value_x,
+        box_x=cfg.box_x,
+        box_y=cfg.box_y,
         box_width=box_width,
         box_height=box_height,
-        shadow_offset=active_config.shadow_offset,
-        svg_width=svg_width,
-        svg_height=svg_height,
-        char_width=active_config.char_width,
-        line_height=active_config.line_height,
-        label_width_chars=label_width_chars,
-        value_width_chars=value_width_chars,
-        font_size=active_config.font_size,
-        rows=tuple(row_layouts),
+        shadow_offset=cfg.shadow_offset,
+        svg_width=cfg.box_x + box_width + cfg.shadow_offset + cfg.outer_margin,
+        svg_height=cfg.box_y + box_height + cfg.shadow_offset + cfg.outer_margin,
+        char_width=cw,
+        line_height=cfg.line_height,
+        font_size=cfg.font_size,
+        stroke_width=cfg.stroke_width,
+        guide_stroke_width=cfg.guide_stroke_width,
+        branch_y_offset=cfg.branch_y_offset,
+        grid=grid,
+        rows=tuple(rows),
     )
+
+
+__all__ = [
+    "BioLayout",
+    "BioLayoutConfig",
+    "LineLayout",
+    "RowLayout",
+    "TextSpan",
+    "build_layout",
+    "display_width",
+]

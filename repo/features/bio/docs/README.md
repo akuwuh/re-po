@@ -22,9 +22,11 @@ Pass rows as a JSON array:
 Row fields:
 - `label` (required)
 - `value` (required)
-- `align` (`left` or `right`, default `left`)
-- `pad` (0 to 8, default `1`)
+- `align` (`left` or `right`, default `left`). Right-aligned values line up with each other at the right edge of the widest right-aligned value
+- `pad` (0 to 8, default `1`). Minimum gap in cells between the label and value columns. Columns are shared by all rows, so the largest `pad` (at least 3) applies to every row
 - `prefix` (default `"// "`)
+
+Values longer than 40 cells wrap onto continuation lines that stay in the value column. Text mode renders the same layout as a box-drawing card with a back box
 
 ## GitHub Action Example
 
