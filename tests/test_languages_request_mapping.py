@@ -70,3 +70,20 @@ def test_include_private_defaults_true_and_can_be_disabled() -> None:
     assert _build_request_from_feature_config(
         FeatureConfig(token="x", actor="octocat", options={"include_private": "false"})
     ).include_private is False
+
+
+def test_include_orgs_parsed_from_comma_list() -> None:
+    request = _build_request_from_feature_config(
+        FeatureConfig(token="x", actor="octocat", options={"include_orgs": " acme, Acme ,other"})
+    )
+    assert request.include_orgs == ("acme", "other")
+
+
+def test_source_option_mapped_and_validated() -> None:
+    request = _build_request_from_feature_config(
+        FeatureConfig(token="x", actor="octocat", options={"source": " Contributions "})
+    )
+    assert request.source == "contributions"
+    assert _build_request_from_feature_config(
+        FeatureConfig(token="x", actor="octocat", options={})
+    ).source == "repos"

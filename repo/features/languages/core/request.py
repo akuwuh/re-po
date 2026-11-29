@@ -40,6 +40,8 @@ class LanguagesRequest:
     start_marker: str = DEFAULT_START_MARKER
     end_marker: str = DEFAULT_END_MARKER
     include_private: bool = True
+    include_orgs: Tuple[str, ...] = field(default_factory=tuple)
+    source: str = "repos"
 
     def __post_init__(self) -> None:
         token = self.token.strip()
@@ -48,6 +50,10 @@ class LanguagesRequest:
         readme_path = (self.readme_path or "README.md").strip()
         start_marker = (self.start_marker or DEFAULT_START_MARKER).strip()
         end_marker = (self.end_marker or DEFAULT_END_MARKER).strip()
+
+        source = (self.source or "repos").strip().lower()
+        if source not in ("repos", "contributions"):
+            raise ValueError("source must be 'repos' or 'contributions'")
 
         if not token:
             raise ValueError("token is required")
@@ -70,6 +76,8 @@ class LanguagesRequest:
         object.__setattr__(self, "readme_path", readme_path)
         object.__setattr__(self, "start_marker", start_marker)
         object.__setattr__(self, "end_marker", end_marker)
+        object.__setattr__(self, "source", source)
+        object.__setattr__(self, "include_orgs", _normalize_languages(self.include_orgs))
 
     @property
     def effective_output_mode(self) -> str:

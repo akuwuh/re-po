@@ -44,6 +44,8 @@ def _build_request_from_feature_config(config: FeatureConfig) -> LanguagesReques
         start_marker=config.options.get('start_marker') or DEFAULT_START_MARKER,
         end_marker=config.options.get('end_marker') or DEFAULT_END_MARKER,
         include_private=parse_bool(config.options.get('include_private'), True),
+        include_orgs=tuple(parse_list(config.options.get('include_orgs'))),
+        source=config.options.get('source') or 'repos',
     )
 
 
@@ -72,6 +74,8 @@ def _build_request_from_env() -> LanguagesRequest:
         start_marker=os.environ.get('LANG_STATS_START_MARKER', DEFAULT_START_MARKER),
         end_marker=os.environ.get('LANG_STATS_END_MARKER', DEFAULT_END_MARKER),
         include_private=parse_bool(os.environ.get('LANG_STATS_INCLUDE_PRIVATE'), True),
+        include_orgs=tuple(parse_list(os.environ.get('LANG_STATS_INCLUDE_ORGS'))),
+        source=os.environ.get('LANG_STATS_SOURCE') or 'repos',
     )
 
 
@@ -80,6 +84,8 @@ def _run_job(request: LanguagesRequest) -> FeatureResult:
         token=request.token,
         username=request.username,
         include_private=request.include_private,
+        include_orgs=request.include_orgs,
+        source=request.source,
     ) as github_client:
         text_renderer = TextRenderer()
 

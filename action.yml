@@ -61,6 +61,14 @@ inputs:
     description: "Count private repos when the token belongs to the target user (needs repo read access)"
     required: false
     default: "true"
+  languages_source:
+    description: "'repos' (language bytes of your repos) or 'contributions' (lines you added in default-branch commits, incl. org repos)"
+    required: false
+    default: "repos"
+  languages_include_orgs:
+    description: "Comma-separated org logins; counts org repos you've contributed to"
+    required: false
+    default: ""
 
   bio_output_mode:
     description: "bio card output mode (vector or text)"
@@ -150,6 +158,12 @@ runs:
           fi
           if [ -n "${{ inputs.languages_include_private }}" ]; then
             ARGS+=("--option" "include_private=${{ inputs.languages_include_private }}")
+          fi
+          if [ -n "${{ inputs.languages_source }}" ]; then
+            ARGS+=("--option" "source=${{ inputs.languages_source }}")
+          fi
+          if [ -n "${{ inputs.languages_include_orgs }}" ]; then
+            ARGS+=("--option" "include_orgs=${{ inputs.languages_include_orgs }}")
           fi
         fi
 

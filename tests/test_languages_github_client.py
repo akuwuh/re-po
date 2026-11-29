@@ -97,3 +97,37 @@ def test_follows_pagination_links() -> None:
 
     assert [r["name"] for r in client._fetch_user_repos("Octo")] == ["a", "b"]
     assert session.calls[1] == (page2, None)
+
+
+def test_include_orgs_adds_only_contributed_non_fork_repos() -> None:
+    base = "https://api.github.com"
+    routes = {
+        f"{base}/users/Octo/repos": _FakeResponse([{"full_name": "Octo/mine"}]),
+        f"{base}/orgs/acme/repos": _FakeResponse([
+            {"full_name": "acme/worked-on"},
+            {"full_name": "acme/not-mine"},
+            {"full_name": "acme/forked", "fork": True},
+            {"full_name": "acme/empty"},
+        ]),
+        f"{base}/repos/acme/worked-on/contributors": _FakeResponse([{"login": "octo"}]),
+        f"{base}/repos/acme/not-mine/contributors": _FakeResponse([{"login": "someone"}]),
+        f"{base}/repos/acme/empty/contributors": _FakeResponse(None, status=204),
+    }
+    client = GitHubClient(token="tok", username="Octo", include_private=False, include_orgs=["acme"])
+    session = _FakeSession(routes)
+    client._session = session
+    client._aggregate_language_bytes = lambda repos: {r["full_name"]: 1 for r in repos}
+
+    stats = client.fetch_language_stats("Octo")
+
+    assert sorted(s.name for s in stats) == ["Octo/mine", "acme/worked-on"]
+    assert f"{base}/repos/acme/forked/contributors" not in [c[0] for c in session.calls]
+
+
+def test_org_listing_failure_is_skipped() -> None:
+    client = GitHubClient(token="tok", username="Octo", include_private=False, include_orgs=["acme"])
+    client._session = _FakeSession({
+        "https://api.github.com/orgs/acme/repos": _FakeResponse({"message": "SSO"}, status=403),
+    })
+
+    assert client._fetch_org_contributed_repos("acme", "Octo") == []
